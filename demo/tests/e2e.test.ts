@@ -96,6 +96,22 @@ const tutorPost = (token: string, body: unknown) => ({
   body: JSON.stringify(body),
 });
 
+// Frasco de cookies mínimo: se comporta como un navegador (guarda Set-Cookie y lo reenvía). El estado aprobado
+// viaja en la cookie `diip_state`, no en la memoria del servidor, así que la prueba debe llevarla como lo haría un navegador.
+const jar = new Map<string, string>();
+const nativeFetch = globalThis.fetch;
+const fetch: typeof nativeFetch = async (input, init) => {
+  const headers = new Headers(init?.headers);
+  if (jar.size && !headers.has("cookie")) headers.set("cookie", [...jar].map(([k, v]) => `${k}=${v}`).join("; "));
+  const res = await nativeFetch(input, { ...init, headers });
+  for (const c of res.headers.getSetCookie?.() ?? []) {
+    const [pair] = c.split(";");
+    const i = pair.indexOf("=");
+    if (i > 0) jar.set(pair.slice(0, i), pair.slice(i + 1));
+  }
+  return res;
+};
+
 describe("demo integrada sin Haiku (modo local)", () => {
   let srv: Server;
   let token = "";
@@ -295,6 +311,26 @@ describe("demo integrada sin Haiku (modo local)", () => {
     assert.deepEqual(c, { ok: true, cleared: 1 });
     const left = (await (await fetch(`${srv.base}/api/guide/company`, { headers: H })).json()) as { events: unknown[] };
     assert.equal(left.events.length, 0);
+  });
+
+  test("lo aprobado viaja en la cookie: sin ella o con una forjada no se reproduce", async () => {
+    // Con la cookie del tutor (el frasco), la versión aprobada se sirve.
+    const dino = await fetch(`${srv.base}/api/decision`, tutorPost(token, { versionId: OTHER, verdict: "aprobada" }));
+    assert.equal(dino.status, 200);
+    assert.equal((await fetch(`${srv.base}/api/play/${encodeURIComponent(OTHER)}`)).status, 200);
+    // Otro navegador (sin cookie): nada aprobado, aunque la instancia lo haya aprobado antes.
+    const sinCookie = (headers: Record<string, string> = {}) =>
+      nativeFetch(`${srv.base}/api/play/${encodeURIComponent(OTHER)}`, { headers });
+    assert.equal((await sinCookie()).status, 403);
+    // Cookie forjada o alterada: firma inválida.
+    assert.equal((await sinCookie({ cookie: "diip_state=eyJjIjoieCJ9.00" })).status, 403);
+    const real = jar.get("diip_state")!;
+    assert.equal((await sinCookie({ cookie: `diip_state=${real.slice(0, -2)}00` })).status, 403);
+    const cat = (await (await nativeFetch(`${srv.base}/api/catalog`)).json()) as { items: unknown[] };
+    assert.equal(cat.items.length, 0, "la TV sin cookie no ve nada aprobado");
+    // Deja el estado como lo encontró, para no afectar a las pruebas siguientes.
+    const undo = await fetch(`${srv.base}/api/decision`, tutorPost(token, { versionId: OTHER, verdict: "descartada" }));
+    assert.equal(undo.status, 200);
   });
 
   test("exclusividad pausa; promesa mantiene pausa; salir la levanta sin avisos", async () => {

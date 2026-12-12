@@ -107,6 +107,59 @@ export class Session {
     return true;
   }
 
+  // --- Estado portable (cookie firmada) -----------------------------------------
+  // En despliegues sin servidor cada petición puede caer en otra instancia, y el estado en memoria no se
+  // comparte. Lo que decide el tutor (decisiones, criterio activo, ediciones simuladas) viaja en una cookie
+  // firmada con el PIN; cada instancia la carga antes de responder. La firma impide inventar aprobaciones.
+  exportState(): string {
+    const payload = {
+      c: this.activeCriterionId,
+      d: [...this.decisions.values()],
+      h: Object.fromEntries(this.hashes),
+      e: this.editionCounter,
+    };
+    const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+    return `${body}.${this.sign("estado|" + body)}`;
+  }
+
+  /** Vuelve al estado inicial (sin decisiones). Evita que una petición herede lo aprobado por otra. */
+  resetState(): void {
+    this.activeCriterionId = criteria[0].id;
+    this.decisions = new Map(initialDecisions.map((d) => [`${d.versionId}|${d.criterionId}`, d]));
+    this.hashes = new Map(versions.map((v) => [v.id, v.fileHash]));
+    this.editionCounter = 0;
+  }
+
+  /** Carga el estado de una cookie firmada. Devuelve false (y no cambia nada) si falta o la firma no vale. */
+  importState(cookie: string | null | undefined): boolean {
+    if (!cookie) return false;
+    const i = cookie.lastIndexOf(".");
+    if (i < 1) return false;
+    const body = cookie.slice(0, i);
+    const given = Buffer.from(cookie.slice(i + 1));
+    const expected = Buffer.from(this.sign("estado|" + body));
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
+    try {
+      const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as {
+        c: string;
+        d: Decision[];
+        h: Record<string, string>;
+        e: number;
+      };
+      if (!criteria.some((x) => x.id === p.c) || !Array.isArray(p.d)) return false;
+      const known = new Set(versions.map((v) => v.id));
+      this.activeCriterionId = p.c;
+      this.decisions = new Map(
+        p.d.filter((d) => known.has(d.versionId)).map((d) => [`${d.versionId}|${d.criterionId}`, d]),
+      );
+      for (const [id, h] of Object.entries(p.h ?? {})) if (known.has(id) && typeof h === "string") this.hashes.set(id, h);
+      this.editionCounter = Number.isFinite(p.e) ? p.e : this.editionCounter;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // --- Catálogo y permisos ----------------------------------------------------
   activeCriterion(): FamilyCriterion {
     return criteria.find((c) => c.id === this.activeCriterionId) ?? criteria[0];

@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { versions } from "../../../catalog/fixtures.ts";
 import { getSession, tutorToken } from "../../../server/session.ts";
+import { loadState } from "../../../server/state-cookie.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ const text = (status: number, msg: string) =>
   new Response(msg, { status, headers: { ...baseHeaders, "content-type": "text/plain; charset=utf-8" } });
 
 export async function POST(req: Request) {
+  loadState(req);
   if (!getSession().isTutor(tutorToken(req))) return text(401, "Falta autorización del tutor");
 
   let body: { versionId?: unknown } = {};

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { chatChild, chatTutor } from "../../../server/chat.ts";
 import { getGuide } from "../../../server/guide.ts";
 import { getSession, tutorToken } from "../../../server/session.ts";
+import { loadState } from "../../../server/state-cookie.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export async function POST(req: Request) {
   } catch {
     // cuerpo inválido → 400 abajo
   }
+  loadState(req);
   const session = getSession();
   const r =
     body?.role === "child"

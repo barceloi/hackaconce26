@@ -2,7 +2,7 @@
 
 > **PIN de la demo: `1234`.** Es público a propósito para que cualquiera pueda probarla. Al desplegar, define `DIIP_PIN=1234`.
 
-Demo local con dos vistas sin cuentas: `/tutor` (protegida con un PIN temporal) y `/tv`. El estado vive en memoria y se borra al reiniciar el servidor. **Despliegue sin servidor (p. ej. Vercel):** el token del tutor va firmado con el PIN, así que cualquier instancia lo valida y la sesión no se pierde. El resto del estado (aprobaciones, solicitudes) sigue en memoria de cada instancia y puede no compartirse entre peticiones. Para que aprobaciones y solicitudes se vean entre `/tutor` y `/tv` de forma fiable, usa un servidor persistente (Render, Railway, Fly.io). El PIN evita cambios casuales durante el ensayo; no es un control parental de producción.
+Demo local con dos vistas sin cuentas: `/tutor` (protegida con un PIN temporal) y `/tv`. El estado vive en memoria y se borra al reiniciar el servidor. **Despliegue sin servidor (p. ej. Vercel):** el token del tutor va firmado con el PIN, y lo que el tutor aprueba (decisiones, criterio activo, ediciones simuladas) viaja en una cookie firmada `diip_state` (httpOnly, 8 h), así cualquier instancia lo valida. **Límites:** la cookie es del navegador del tutor, así que `/tutor` y `/tv` deben abrirse **en el mismo navegador**; en otro dispositivo la TV no verá lo aprobado. Las solicitudes del niño y la pausa del guía siguen en memoria de cada instancia y pueden no compartirse. Para compartir todo entre dispositivos, usa un servidor persistente (Render, Railway, Fly.io). El PIN evita cambios casuales durante el ensayo; no es un control parental de producción.
 
 ## Instalar y comprobar
 

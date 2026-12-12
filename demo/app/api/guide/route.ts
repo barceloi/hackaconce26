@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { GuideState, getGuide } from "../../../server/guide.ts";
 import { getSession } from "../../../server/session.ts";
+import { loadState } from "../../../server/state-cookie.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export async function POST(req: Request) {
   if (!GuideState.isTurn(body?.turnId)) {
     return NextResponse.json({ error: "Turno desconocido" }, { status: 400, headers: noStore });
   }
+  loadState(req);
   const r = await getGuide().respond(body.turnId, getSession());
   if (!r) return NextResponse.json({ error: "Turno desconocido" }, { status: 400, headers: noStore });
   return NextResponse.json(r, { headers: noStore });

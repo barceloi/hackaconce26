@@ -6,6 +6,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { versions } from "../../../../catalog/fixtures.ts";
 import { getSession } from "../../../../server/session.ts";
+import { loadState } from "../../../../server/state-cookie.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ version: string
   // Solo identificadores conocidos: nada que venga de la URL llega al sistema de archivos.
   const v = versions.find((x) => x.id === id);
   if (!v) return text(404, "Versión desconocida");
+  loadState(req);
   if (!getSession().playable(v.id)) return text(403, "Versión no aprobada para esta familia");
 
   const file = path.resolve(PRIVATE_DIR, v.privateFile);

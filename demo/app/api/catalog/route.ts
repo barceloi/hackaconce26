@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { criteria, titles } from "../../../catalog/fixtures.ts";
 import { loadCandidates } from "../../../catalog/candidates.ts";
 import { getSession, tutorToken } from "../../../server/session.ts";
+import { loadState } from "../../../server/state-cookie.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" };
 
 export async function GET(req: Request) {
+  loadState(req);
   const s = getSession();
   const titleOf = (id: string) => titles.find((t) => t.id === id)!;
 

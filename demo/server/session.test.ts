@@ -97,3 +97,34 @@ test("el token firmado lo valida otra instancia con el mismo PIN, no una con otr
   assert.equal(b.isTutor("basura"), false);
   assert.equal(b.isTutor(""), false);
 });
+
+test("estado portable: otra instancia con el mismo PIN ve lo aprobado; uno alterado o de otro PIN se rechaza", () => {
+  const a = new Session({ pin: "1234" });
+  const id = versions.find((v) => v.reviewedSec >= v.durationSec && v.marks.length === 0)!.id;
+  assert.equal(a.decide(id, "aprobada").ok, true);
+  const cookie = a.exportState();
+
+  const b = new Session({ pin: "1234" });
+  assert.equal(b.playable(id), false, "una instancia nueva no sabe nada");
+  assert.equal(b.importState(cookie), true);
+  assert.equal(b.playable(id), true, "tras cargar la cookie, la versión está aprobada");
+
+  const otra = new Session({ pin: "9999" });
+  assert.equal(otra.importState(cookie), false, "otro PIN: firma inválida");
+  assert.equal(otra.playable(id), false);
+
+  const [body, firma] = cookie.split(".");
+  const falso = Buffer.from(JSON.stringify({ c: "casa-evita-aranas", d: [{ versionId: id, fileHash: "x", criterionId: "casa-evita-aranas", verdict: "aprobada", decidedAt: "" }], h: {}, e: 0 })).toString("base64url");
+  assert.equal(new Session({ pin: "1234" }).importState(`${falso}.${firma}`), false, "cuerpo inventado con firma ajena");
+  assert.equal(new Session({ pin: "1234" }).importState("basura"), false);
+  assert.equal(new Session({ pin: "1234" }).importState(`${body}x.${firma}`), false);
+});
+
+test("resetState: una petición sin cookie no hereda lo aprobado por otra en la misma instancia", () => {
+  const s = new Session({ pin: "1234" });
+  const id = versions.find((v) => v.reviewedSec >= v.durationSec && v.marks.length === 0)!.id;
+  s.decide(id, "aprobada");
+  assert.equal(s.playable(id), true);
+  s.resetState();
+  assert.equal(s.playable(id), false);
+});
