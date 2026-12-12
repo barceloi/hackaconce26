@@ -1,0 +1,15 @@
+# Despliegue en Render: un solo proceso, así aprobaciones y solicitudes se comparten entre /tutor y /tv.
+# En Vercel cada petición puede caer en otra instancia y el estado en memoria no persiste.
+services:
+  - type: web
+    name: diip-demo
+    runtime: node
+    rootDir: demo
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -H 0.0.0.0 -p $PORT
+    envVars:
+      - key: DIIP_PIN
+        value: "1234"
+      - key: NODE_VERSION
+        value: "24"
