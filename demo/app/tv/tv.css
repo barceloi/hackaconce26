@@ -209,3 +209,17 @@
 @media (prefers-reduced-motion: reduce) {
   .tv *, .tv *::before, .tv *::after { animation: none !important; transition: none !important; }
 }
+
+/* Ideas para pedirle a la familia: tarjetas propias, sin imágenes de terceros. */
+.ideas { position: relative; z-index: 2; margin-top: clamp(28px, 6vh, 64px); }
+.ideas-lede { font-size: 1.15em; margin-bottom: 0.8em; }
+.ideas-note { margin-bottom: 1em; padding: 0.6em 1em; border-radius: 12px; background: #7fe3a626; border: 1px solid #7fe3a680; width: fit-content; }
+.tile-idea .art.idea { display: grid; place-items: center; }
+.idea-emoji { font-size: clamp(2.4em, 5vw, 4em); filter: drop-shadow(0 6px 10px #0006); }
+.tile-idea.is-asked { opacity: 0.6; }
+.voice-toggle { margin-left: auto; padding: 0.5em 0.9em; border-radius: 999px; border: 2px solid #8891bc88; background: var(--surface-2); color: inherit; font-weight: var(--w-ui); cursor: pointer; }
+.voice-toggle.is-on { border-color: var(--accent); background: #ffce3526; }
+.voice-toggle:focus-visible { outline: none; box-shadow: var(--tv-focus); }
+
+.together-toggle { display: flex; align-items: center; gap: 0.6em; margin-bottom: 1em; font-weight: var(--w-ui); }
+.together-toggle input { width: 1.4em; height: 1.4em; accent-color: var(--accent); }

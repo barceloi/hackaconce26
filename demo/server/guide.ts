@@ -3,6 +3,7 @@
 // valida y aplica reglas locales. La pausa por exclusividad es local, inmediata y no depende de la red.
 // Nunca se devuelve ni se registra texto del modelo, claves o tokens.
 import { titles } from "../catalog/fixtures.ts";
+import { ideaById } from "../catalog/ideas.ts";
 import type { Session } from "./session.ts";
 
 export type GuideAction = "RECOMMEND" | "OFFER_PERMISSION" | "OFFER_HUMAN_SUPPORT";
@@ -60,6 +61,8 @@ export interface CompanyEvent {
 }
 
 export interface PermissionRequest {
+  /** true si el niño pidió verlo en compañía. Solo aparece cuando es true. */
+  together?: boolean;
   versionId: string;
   title: string;
   at: string;
@@ -335,11 +338,20 @@ export class GuideState {
   }
 
   /** Flujo distinto de compañía: nunca crea REQUEST_COMPANY. */
-  requestPermission(session: Session, versionId: unknown): PermissionRequest | null {
+  requestPermission(session: Session, versionId: unknown, together = false): PermissionRequest | null {
     if (typeof versionId !== "string") return null;
     const v = session.current(versionId);
     if (!v) return null;
-    const r = { versionId: v.id, title: titleOf(v.titleId)?.name ?? v.id, at: new Date(this.now()).toISOString() };
+    const r: PermissionRequest = { versionId: v.id, title: titleOf(v.titleId)?.name ?? v.id, at: new Date(this.now()).toISOString(), ...(together ? { together: true } : {}) };
+    this.permissionRequests.push(r);
+    return { ...r };
+  }
+
+  /** Idea de una lista cerrada (no un video): mismo flujo de permiso, con versionId «idea:<id>». Nunca crea REQUEST_COMPANY. */
+  requestIdea(ideaId: unknown, together = false): PermissionRequest | null {
+    const idea = ideaById(ideaId);
+    if (!idea) return null;
+    const r: PermissionRequest = { versionId: `idea:${idea.id}`, title: idea.title, at: new Date(this.now()).toISOString(), ...(together ? { together: true } : {}) };
     this.permissionRequests.push(r);
     return { ...r };
   }

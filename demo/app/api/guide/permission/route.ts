@@ -11,14 +11,17 @@ export const dynamic = "force-dynamic";
 const noStore = { "cache-control": "no-store" };
 
 export async function POST(req: Request) {
-  let body: { versionId?: unknown } = {};
+  let body: { versionId?: unknown; ideaId?: unknown; together?: unknown } = {};
   try {
     body = await req.json();
   } catch {
     // cuerpo inválido → versión desconocida
   }
-  const r = getGuide().requestPermission(getSession(), body?.versionId);
-  if (!r) return NextResponse.json({ error: "Versión desconocida" }, { status: 404, headers: noStore });
+  const r =
+    body?.ideaId !== undefined
+      ? getGuide().requestIdea(body.ideaId, body.together === true)
+      : getGuide().requestPermission(getSession(), body?.versionId, body?.together === true);
+  if (!r) return NextResponse.json({ error: "Versión o idea desconocida" }, { status: 404, headers: noStore });
   return NextResponse.json({ ok: true }, { headers: noStore });
 }
 

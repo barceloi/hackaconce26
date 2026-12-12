@@ -23,7 +23,7 @@ interface Criterion { id: string; label: string; conversationPrompt?: string }
 interface Candidate { source: string; sourceItemId: string; title: string; url: string; fetchedAt: string; reviewStatus: string; isExample: boolean }
 interface Catalog { activeCriterionId: string; criteria: Criterion[]; versions: VersionItem[]; candidates: Candidate[] }
 interface CompanyEvent { action: string; at: string | number; message: string }
-interface PermissionReq { versionId: string; title: string; at: string | number }
+interface PermissionReq { versionId: string; title: string; at: string | number; together?: boolean }
 type Tab = "decisiones" | "chat" | "avisos";
 
 const ART: Record<string, string> = { huellas: "/art/fossil.jpg", "dino-paseo": "/art/dino.jpg", "dibuja-dino": "/art/remote.jpg" };
@@ -350,7 +350,8 @@ export default function TutorPage() {
   const asked = new Map<string, { req: PermissionReq; times: number }>();
   for (const p of perms) {
     const prev = asked.get(p.versionId);
-    asked.set(p.versionId, { req: p, times: (prev?.times ?? 0) + 1 });
+    // «Verlo juntos» se conserva si cualquiera de los pedidos de esa versión lo pidió así.
+    asked.set(p.versionId, { req: { ...p, together: p.together || prev?.req.together }, times: (prev?.times ?? 0) + 1 });
   }
   const waiting = company.length + asked.size;
   const isFull = (v: VersionItem) => v.durationSec > 0 && v.reviewedSec >= v.durationSec;
@@ -710,7 +711,7 @@ export default function TutorPage() {
               <li key={`p${i}`} className="tt-aviso">
                 <BellIcon />
                 <span>
-                  <b>Pide permiso para «{p.title}»</b>
+                  <b>Pide permiso para «{p.title}»{p.together ? " · quiere verlo contigo" : ""}</b>
                   <small>{hora(p.at)}</small>
                 </span>
               </li>

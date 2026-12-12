@@ -308,3 +308,24 @@ test("el tutor marca la compañía como atendida: vacía la lista y no toca perm
   assert.equal(g.listPermissions().length, 1);
   assert.equal(g.clearCompany(), 0);
 });
+
+test("idea: solo de la lista cerrada, crea un permiso «idea:<id>» y nunca REQUEST_COMPANY", () => {
+  const g = new GuideState();
+  const r = g.requestIdea("judo");
+  assert.deepEqual(Object.keys(r!).sort(), ["at", "title", "versionId"]);
+  assert.equal(r!.versionId, "idea:judo");
+  assert.equal(r!.title, "Judo para principiantes");
+  assert.equal(g.requestIdea("inventada"), null);
+  assert.equal(g.requestIdea(42), null);
+  assert.equal(g.listPermissions().length, 1);
+  assert.equal(g.listCompany().length, 0);
+});
+
+test("verlo juntos: el permiso lleva together:true, no crea REQUEST_COMPANY y sin pedirlo no aparece el campo", () => {
+  const g = new GuideState();
+  const s = approvedSession();
+  assert.equal(g.requestPermission(s, "huellas@1", true)!.together, true);
+  assert.equal(g.requestIdea("ajedrez", true)!.together, true);
+  assert.equal("together" in g.requestPermission(s, "huellas@1")!, false);
+  assert.equal(g.listCompany().length, 0);
+});

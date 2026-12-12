@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./tv.css";
 import { isExclusivity } from "../../server/exclusivity.ts";
+import { ideas, type Idea } from "../../catalog/ideas.ts";
 
 type Item = {
   versionId: string;
@@ -73,6 +74,13 @@ export default function TvPage() {
   const [sentNote, setSentNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [clock, setClock] = useState("");
+  const [speak, setSpeak] = useState(false);
+  const [asked, setAsked] = useState<Record<string, boolean>>({});
+  const [ideaNote, setIdeaNote] = useState("");
+  const [together, setTogether] = useState(false);
+  const [togetherNote, setTogetherNote] = useState("");
+  const speakRef = useRef(false);
+  speakRef.current = speak;
   const videoRef = useRef<HTMLVideoElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const playingRef = useRef<Item | null>(null);
@@ -144,6 +152,57 @@ export default function TvPage() {
     if (paused) videoRef.current?.pause();
   }, [paused]);
 
+  // Dii habla en voz alta (salida). No hay micrófono ni reconocimiento de voz: el niño sigue escribiendo o tocando.
+  const say = useCallback((text: string) => {
+    if (!speakRef.current || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "es-CL";
+    u.rate = 0.95;
+    u.pitch = 1.1;
+    const voices = window.speechSynthesis.getVoices();
+    const v = voices.find((x) => x.lang === "es-CL") ?? voices.find((x) => x.lang.startsWith("es"));
+    if (v) u.voice = v;
+    window.speechSynthesis.speak(u);
+  }, []);
+
+  const toggleSpeak = () => {
+    const next = !speak;
+    speakRef.current = next;
+    setSpeak(next);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      if (next) say("Hola, soy Dii. Te hablo, pero no te escucho.");
+    }
+  };
+
+  const askIdea = async (it: Idea) => {
+    setIdeaNote("");
+    try {
+      const r = await postJson("/api/guide/permission", { ideaId: it.id, together });
+      if (r.ok) {
+        setAsked((a) => ({ ...a, [it.id]: true }));
+        setIdeaNote(`Le pediste «${it.title}» a tu familia${together ? " para verlo juntos" : ""} (aviso simulado).`);
+        say(`Le pedí ${it.title} a tu familia.`);
+      } else setIdeaNote("No se pudo enviar. Pídelo en persona.");
+    } catch {
+      setIdeaNote("No se pudo enviar. Pídelo en persona.");
+    }
+  };
+
+  // «Verlo juntos»: aviso simulado al tutor por el flujo de permisos. No es una petición de compañía ni abre el video.
+  const askTogether = async (it: Item) => {
+    setTogetherNote("");
+    try {
+      const r = await postJson("/api/guide/permission", { versionId: it.versionId, together: true });
+      const msg = r.ok ? `Le pediste a tu familia verlo juntos: «${it.title}» (aviso simulado).` : "No se pudo enviar. Pídelo en persona.";
+      setTogetherNote(msg);
+      if (r.ok) say(`Le pedí a tu familia que lo vean juntos.`);
+    } catch {
+      setTogetherNote("No se pudo enviar. Pídelo en persona.");
+    }
+  };
+
   const enterPause = () => {
     pausedRef.current = true;
     setPaused(true);
@@ -162,6 +221,7 @@ export default function TvPage() {
     if (isExclusivity(text) || pausedRef.current) {
       enterPause();
       setMsgs((m) => [...m, { from: "bot", text: PAUSE_MSG, action: "OFFER_HUMAN_SUPPORT" }]);
+      say(PAUSE_MSG);
     }
     setThinking(!pausedRef.current);
     let rep: ChatReply | null = null;
@@ -186,7 +246,8 @@ export default function TvPage() {
     }
     setSource(rep.source);
     setMsgs((m) => [...m, { from: "bot", text: rep.reply, versionId: rep.versionId, action: rep.action }]);
-  }, []);
+    say(rep.reply);
+  }, [say]);
 
   const askPermission = async () => {
     try {
@@ -303,6 +364,7 @@ export default function TvPage() {
     { title: "Dinosaurios", items: list.filter((i) => i.topics.includes("dinosaurios")) },
     { title: "Para dibujar", items: list.filter((i) => i.topics.includes("dibujo")) },
   ].filter((r) => r.items.length > 0);
+  const ideaGroups = Array.from(new Set(ideas.map((i) => i.group)));
   const sourceLabel = source === "haiku" ? "Guía conectado (Haiku 4.5)" : source === "local" ? "Modo local: elige con las tarjetas" : "Guía listo";
 
   return (
@@ -370,10 +432,14 @@ export default function TvPage() {
                 <button data-nav autoFocus className="btn btn-play" onClick={() => open(hero)} disabled={paused}>
                   <Icon name="play" /> Ver ahora
                 </button>
+                <button data-nav className="btn btn-ghost" onClick={() => askTogether(hero)} disabled={paused}>
+                  <Icon name="pair" /> Verlo juntos
+                </button>
                 <button data-nav className="btn btn-ghost" onClick={() => setGuideOpen(true)}>
                   Pedir otro a Dii
                 </button>
               </div>
+              {togetherNote ? <p className="ideas-note" role="status">{togetherNote}</p> : null}
             </section>
           )}
 
@@ -412,6 +478,36 @@ export default function TvPage() {
               </div>
             ))}
           </section>
+
+          <section className="ideas" aria-label="Ideas para pedirle a tu familia">
+            <p className="ideas-lede">
+              Toca lo que te gustaría ver o hacer. <b>Tu familia lo revisa primero</b>: todavía no se puede abrir.
+            </p>
+            <label className="together-toggle">
+              <input type="checkbox" data-nav checked={together} onChange={(e) => setTogether(e.target.checked)} /> Quiero verlo juntos con alguien de mi familia
+            </label>
+            {ideaNote ? <p className="ideas-note" role="status">{ideaNote}</p> : null}
+            {ideaGroups.map((g) => (
+              <div className="row" key={g}>
+                <h2>{g}</h2>
+                <ul className="track">
+                  {ideas
+                    .filter((i) => i.group === g)
+                    .map((it) => (
+                      <li key={it.id}>
+                        <button data-nav className={`tile tile-idea${asked[it.id] ? " is-asked" : ""}`} onClick={() => askIdea(it)} disabled={paused || asked[it.id]}>
+                          <span className="art idea" style={{ backgroundImage: `linear-gradient(135deg, ${it.from}, ${it.to})` }}>
+                            <span className="idea-emoji" aria-hidden="true">{it.emoji}</span>
+                          </span>
+                          <span className="name">{it.title}</span>
+                          <span className="sub">{asked[it.id] ? "Pedido a tu familia" : "Pídelo a tu familia"}</span>
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </section>
         </>
       )}
 
@@ -430,7 +526,11 @@ export default function TvPage() {
             <h2>Dii, tu guía</h2>
             <p>Un programa con IA. No es una persona.</p>
           </div>
+          <button data-nav className={`voice-toggle${speak ? " is-on" : ""}`} onClick={toggleSpeak} aria-pressed={speak}>
+            {speak ? "🔊 Dii habla" : "🔇 Activar voz"}
+          </button>
         </div>
+        <p className="guard">Dii te habla, pero no te escucha. No hay micrófono.</p>
         <p className="guard">
           <Icon name="shield" /> Solo te propongo videos que tu familia ya aprobó.
         </p>
