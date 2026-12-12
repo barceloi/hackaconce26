@@ -84,3 +84,16 @@ test("al arrancar no hay nada reproducible", () => {
     for (const v of versions) assert.equal(s.playable(v.id), false);
   }
 });
+
+test("el token firmado lo valida otra instancia con el mismo PIN, no una con otro PIN ni uno alterado", () => {
+  const a = new Session({ pin: "1234" });
+  const b = new Session({ pin: "1234" });
+  const otra = new Session({ pin: "9999" });
+  const { token } = a.issueToken();
+  assert.equal(b.isTutor(token), true, "otra instancia con el mismo PIN lo acepta");
+  assert.equal(otra.isTutor(token), false, "otro PIN no lo acepta");
+  const [exp, rnd, firma] = token.split(".");
+  assert.equal(b.isTutor(`${Number(exp) + 999999}.${rnd}.${firma}`), false, "alterar la expiración invalida la firma");
+  assert.equal(b.isTutor("basura"), false);
+  assert.equal(b.isTutor(""), false);
+});

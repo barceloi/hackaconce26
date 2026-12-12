@@ -115,7 +115,8 @@ describe("demo integrada sin Haiku (modo local)", () => {
     const ok = await fetch(`${srv.base}/api/catalog/unlock`, json({ pin: PIN }));
     assert.equal(ok.status, 200);
     const body = (await ok.json()) as { token: string };
-    assert.match(body.token, /^[0-9a-f]{48}$/);
+    // Token firmado: <expira>.<aleatorio>.<firma HMAC>. Lo valida cualquier instancia con el mismo PIN.
+    assert.match(body.token, /^\d+\.[0-9a-f]{24}\.[0-9a-f]{64}$/);
     token = body.token;
   });
 

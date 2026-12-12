@@ -332,6 +332,7 @@ export default function TutorPage() {
             </div>
           </form>
           {pinMsg && <p role="status" className="tt-alert">{pinMsg}</p>}
+          <p className="tt-fine">PIN de la demo: <strong>1234</strong></p>
           <p className="tt-fine">La huella o el rostro se verifican en tu dispositivo. Diip nunca los recibe.</p>
         </div>
       </main>

@@ -4,6 +4,8 @@
 
 [Guion SCP de 3 minutos](docs/presentacion/pitch-scp.md) · [PowerPoint](docs/presentacion/Pitch-SCP.pptx) · [Reglas y plazos](docs/presentacion/reglas-pitch.md) · [Entender la idea](docs/propuesta/idea.md) · [Preparar las preguntas del jurado](docs/presentacion/respaldo.md)
 
+**Probar la demo:** abre `/tutor` y entra con el PIN **`1234`** (PIN de demostración, no es un control parental real). La vista del niño está en `/tv`. Detalles en [`demo/README.md`](demo/README.md).
+
 El pitch propone una app para elegir episodios en familia. Falta medir cuánto tiempo ahorra frente a una lista manual y si los niños quieren usarla. Para el Track 4 también evaluamos otra opción, una auditoría de cuándo la IA debería pedir ayuda humana. El equipo puede revisar [los argumentos a favor de esa alternativa](docs/propuesta/track-4.md) antes de decidir qué presentar.
 
 ## Guía del equipo

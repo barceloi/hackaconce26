@@ -1,6 +1,6 @@
 // Estado de sesión de la demo: en memoria, por proceso, compartido entre rutas.
 // Se borra al reiniciar. El PIN evita cambios casuales; no es control parental de producción.
-import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { criteria, initialDecisions, versions } from "../catalog/fixtures.ts";
 import {
   isFullyReviewed,
@@ -38,7 +38,8 @@ export class Session {
   private decisions = new Map<string, Decision>();
   /** Huella vigente en memoria por versión (permite simular una nueva edición). */
   private hashes = new Map<string, string>();
-  private tokens = new Map<string, number>();
+  /** Tokens revocados en esta instancia. Los tokens están firmados y no dependen de la memoria compartida. */
+  private revoked = new Set<string>();
   private failed = 0;
   private lockedUntil = 0;
   private editionCounter = 0;
@@ -72,27 +73,38 @@ export class Session {
     return { ok: true, ...this.issueToken() };
   }
 
-  /** Emite un token de tutor (mismo formato y TTL que el desbloqueo por PIN). Uso: PIN y passkey. */
+  /**
+   * Emite un token de tutor firmado (HMAC con el PIN): `<expira>.<aleatorio>.<firma>`.
+   * Cualquier instancia que conozca el PIN lo valida sin compartir memoria. Esto evita que, en un
+   * despliegue con varias instancias (p. ej. Vercel), el token emitido por una no lo reconozca otra.
+   */
   issueToken(): { token: string; expiresAt: number } {
-    const token = randomBytes(24).toString("hex");
     const expiresAt = this.now() + TOKEN_TTL_MS;
-    this.tokens.set(token, expiresAt);
-    return { token, expiresAt };
+    const body = `${expiresAt}.${randomBytes(12).toString("hex")}`;
+    return { token: `${body}.${this.sign(body)}`, expiresAt };
+  }
+
+  private sign(body: string): string {
+    return createHmac("sha256", `diip-tutor|${this.pin}`).update(body).digest("hex");
   }
 
   isTutor(token: string | null | undefined): boolean {
-    if (!token) return false;
-    const exp = this.tokens.get(token);
-    if (exp === undefined) return false;
-    if (this.now() >= exp) {
-      this.tokens.delete(token);
-      return false;
-    }
-    return true;
+    if (!token || this.revoked.has(token)) return false;
+    const i = token.lastIndexOf(".");
+    if (i < 1) return false;
+    const body = token.slice(0, i);
+    const given = Buffer.from(token.slice(i + 1));
+    const expected = Buffer.from(this.sign(body));
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
+    const exp = Number(body.split(".")[0]);
+    return Number.isFinite(exp) && this.now() < exp;
   }
 
+  /** Revoca en esta instancia. Con varias instancias, el token sigue valiendo en las otras hasta que caduque. */
   revoke(token: string | null | undefined): boolean {
-    return token ? this.tokens.delete(token) : false;
+    if (!token || !this.isTutor(token)) return false;
+    this.revoked.add(token);
+    return true;
   }
 
   // --- Catálogo y permisos ----------------------------------------------------

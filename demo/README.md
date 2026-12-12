@@ -1,6 +1,8 @@
 # Demo de Diip
 
-Demo local con dos vistas sin cuentas: `/tutor` (protegida con un PIN temporal) y `/tv`. El estado vive en memoria y se borra al reiniciar el servidor. El PIN evita cambios casuales durante el ensayo; no es un control parental de producción.
+> **PIN de la demo: `1234`.** Es público a propósito para que cualquiera pueda probarla. Al desplegar, define `DIIP_PIN=1234`.
+
+Demo local con dos vistas sin cuentas: `/tutor` (protegida con un PIN temporal) y `/tv`. El estado vive en memoria y se borra al reiniciar el servidor. **Despliegue sin servidor (p. ej. Vercel):** el token del tutor va firmado con el PIN, así que cualquier instancia lo valida y la sesión no se pierde. El resto del estado (aprobaciones, solicitudes) sigue en memoria de cada instancia y puede no compartirse entre peticiones. Para que aprobaciones y solicitudes se vean entre `/tutor` y `/tv` de forma fiable, usa un servidor persistente (Render, Railway, Fly.io). El PIN evita cambios casuales durante el ensayo; no es un control parental de producción.
 
 ## Instalar y comprobar
 
